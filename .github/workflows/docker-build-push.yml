@@ -113,10 +113,13 @@ jobs:
         if: success() || failure()
 
   sbom:
-    uses: pgmac-net/pg-actions/.github/workflows/sbom.yml@0d5f976fe4adf0a759a036a21757a7697264d2ca # main
+    uses: pgmac-net/pg-actions/.github/workflows/sbom.yml@8bcd6bef6ff4eb754ea70002339c5a1ede528d79 # main
     needs: security-scan
     with:
-      runs-on: self-hosted
+      # Public repository: the isolated public-repo runners, which reach Dependency-Track's
+      # API server in-cluster rather than its ingress (pgmac-net/homelabia#629).
+      runs-on: public-self-hosted
+      dt-api-url: http://dependency-track-api-server.ci.svc.cluster.local:8080
     secrets:
       DT_HOST: ${{ secrets.DT_HOST }}
       DT_APIKEY: ${{ secrets.DT_APIKEY }}
@@ -129,9 +132,10 @@ jobs:
       pull-requests: write
 
   build-and-push:
-    # self-hosted: BuildKit over TCP to buildkitd.arc-runners.svc.cluster.local and pushes
-    # to macro.int.pgmac.net:5000, both reachable only from the homelab. See pgmac-net/homelabia#176.
-    runs-on: self-hosted
+    # Self-hosted: BuildKit over TCP and pushes to macro.int.pgmac.net:5000, both reachable only
+    # from the homelab (pgmac-net/homelabia#176). Public repository, so the isolated public-repo
+    # runners and their own rootless BuildKit (pgmac-net/homelabia#629).
+    runs-on: public-self-hosted
     needs: security-scan
     permissions:
       contents: read
@@ -147,7 +151,7 @@ jobs:
         uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4
         with:
           driver: remote
-          endpoint: tcp://buildkitd.arc-runners.svc.cluster.local:1234
+          endpoint: tcp://buildkitd-public.arc-runners-public.svc.cluster.local:1234
 
       - name: Generate CalVer tag
         id: calver
